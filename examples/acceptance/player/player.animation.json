@@ -1,0 +1,58 @@
+{
+ "format_version": "1.8.0",
+ "animations": {
+  "animation.player.walk": {
+   "loop": true,
+   "animation_length": 1.0,
+   "bones": {
+    "arm_right": {
+     "rotation": [
+      "math.sin(q.anim_time*360)*40",
+      0,
+      0
+     ]
+    },
+    "arm_left": {
+     "rotation": [
+      "math.sin(q.anim_time*360+180)*40",
+      0,
+      0
+     ]
+    },
+    "leg_right": {
+     "rotation": [
+      "math.sin(q.anim_time*360+180)*40",
+      0,
+      0
+     ]
+    },
+    "leg_left": {
+     "rotation": [
+      "math.sin(q.anim_time*360)*40",
+      0,
+      0
+     ]
+    }
+   }
+  },
+  "animation.player.idle": {
+   "loop": true,
+   "bones": {
+    "head": {
+     "rotation": [
+      0,
+      "math.sin(q.anim_time*90)*8",
+      0
+     ]
+    },
+    "body": {
+     "position": [
+      0,
+      "math.sin(q.anim_time*90*2)*0.15",
+      0
+     ]
+    }
+   }
+  }
+ }
+}

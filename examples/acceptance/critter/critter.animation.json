@@ -1,0 +1,89 @@
+{
+ "format_version": "1.8.0",
+ "animations": {
+  "animation.critter.ground_idle": {
+   "loop": true,
+   "bones": {
+    "body": {
+     "position": [
+      0,
+      "math.sin(q.anim_time*90*2)*0.3",
+      0
+     ]
+    },
+    "head": {
+     "rotation": [
+      "math.sin(q.anim_time*90*1.5)*4",
+      0,
+      0
+     ]
+    },
+    "tail": {
+     "rotation": [
+      0,
+      "math.sin(q.anim_time*90*3)*14",
+      0
+     ]
+    },
+    "fin": {
+     "rotation": [
+      0,
+      0,
+      "math.sin(q.anim_time*90*4)*6"
+     ]
+    }
+   }
+  },
+  "animation.critter.ground_walk": {
+   "loop": true,
+   "animation_length": 1.0,
+   "bones": {
+    "leg_right": {
+     "rotation": [
+      "math.sin(q.anim_time*360)*35",
+      0,
+      0
+     ]
+    },
+    "leg_left": {
+     "rotation": [
+      "math.sin(q.anim_time*360+180)*35",
+      0,
+      0
+     ]
+    },
+    "tail": {
+     "rotation": [
+      0,
+      "math.sin(q.anim_time*720)*20",
+      0
+     ]
+    }
+   }
+  },
+  "animation.critter.faint": {
+   "animation_length": 1.5,
+   "bones": {
+    "body": {
+     "rotation": {
+      "0.0": [
+       0,
+       0,
+       0
+      ],
+      "1.0": [
+       0,
+       0,
+       -80
+      ],
+      "1.5": [
+       0,
+       0,
+       -90
+      ]
+     }
+    }
+   }
+  }
+ }
+}

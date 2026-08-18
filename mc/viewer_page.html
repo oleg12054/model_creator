@@ -1,0 +1,750 @@
+<title>Стол разбора моделей</title>
+<style>
+:root{
+  --ground:#eceef1; --panel:#ffffff; --ink:#12161d; --soft:#5a6470;
+  --rule:#ccd3da; --rule-soft:#e1e6eb;
+  --accent:#2f6371; --accent-soft:#dbe7ea;
+  --ok:#2e6b4a; --ok-bg:#dcebe2;
+  --warn:#8a5a13; --warn-bg:#f3e6d0;
+  --bad:#8a3535; --bad-bg:#f2dcdc;
+  --stage:#14171d;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --ground:#0d1015; --panel:#161a21; --ink:#e6eaef; --soft:#98a3af;
+    --rule:#2a313b; --rule-soft:#212730;
+    --accent:#7fb6c4; --accent-soft:#1b2c33;
+    --ok:#7bc79c; --ok-bg:#16281f;
+    --warn:#d6a45c; --warn-bg:#2b2013;
+    --bad:#e08a8a; --bad-bg:#2c1818;
+    --stage:#0a0c10;
+  }
+}
+:root[data-theme="dark"]{
+  --ground:#0d1015; --panel:#161a21; --ink:#e6eaef; --soft:#98a3af;
+  --rule:#2a313b; --rule-soft:#212730;
+  --accent:#7fb6c4; --accent-soft:#1b2c33;
+  --ok:#7bc79c; --ok-bg:#16281f;
+  --warn:#d6a45c; --warn-bg:#2b2013;
+  --bad:#e08a8a; --bad-bg:#2c1818;
+  --stage:#0a0c10;
+}
+*{box-sizing:border-box}
+/* Высота шапки не задаётся числом: стоило ей перенестись на две строки,
+   и calc(100vh - 54px) уводил низ страницы за экран. Колонка по высоте
+   окна, середина забирает остаток. */
+html{height:100%}
+body{margin:0;background:var(--ground);color:var(--ink);
+  font:15px/1.55 "Segoe UI",system-ui,sans-serif;
+  height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+.top{padding:11px 18px;border-bottom:1px solid var(--rule);flex:none;
+  display:flex;align-items:center;gap:11px;flex-wrap:wrap;background:var(--panel)}
+h1{font:400 19px/1.2 Georgia,serif;margin:0;white-space:nowrap}
+.top .sep{width:1px;height:22px;background:var(--rule);flex:none}
+.count{margin-left:auto;font:13px/1.3 ui-monospace,Consolas,monospace;color:var(--soft)}
+.layout{display:grid;grid-template-columns:1fr 350px;
+  flex:1 1 auto;min-height:0;overflow:hidden}
+.stage{background:var(--stage);display:flex;flex-direction:column;
+  min-height:0;min-width:0;position:relative}
+canvas{flex:1 1 auto;width:100%;min-height:0;display:block;
+  cursor:grab;touch-action:none}
+canvas:active{cursor:grabbing}
+.bar{display:flex;align-items:center;gap:11px;padding:9px 13px;flex:none;
+  border-top:1px solid var(--rule);background:var(--panel);flex-wrap:wrap}
+.side{background:var(--panel);border-left:1px solid var(--rule);padding:15px;
+  overflow-y:auto;min-height:0}
+/* Узкое окно: колонки складываются, и тогда прокрутка нужна. */
+@media(max-width:960px){
+  body{overflow:auto;height:auto;min-height:100dvh}
+  .layout{grid-template-columns:1fr;overflow:visible}
+  .stage{height:65vh}
+  .side{border-left:none;border-top:1px solid var(--rule);overflow:visible}
+}
+h2{font:600 11px/1 ui-monospace,Consolas,monospace;letter-spacing:.12em;
+  text-transform:uppercase;color:var(--accent);margin:20px 0 9px}
+h2:first-child{margin-top:0}
+label{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:14px;cursor:pointer}
+input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px;cursor:pointer}
+select,button,input[type=text]{font:14px "Segoe UI",sans-serif;padding:6px 9px;
+  border:1px solid var(--rule);background:var(--panel);color:var(--ink);
+  border-radius:3px}
+select,button{cursor:pointer}
+select{max-width:230px}
+input[type=text]{width:118px}
+button:hover,select:hover{border-color:var(--accent)}
+button.on{background:var(--accent);color:var(--panel);border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:default}
+input[type=range]{flex:1;min-width:130px;accent-color:var(--accent);cursor:pointer}
+.mono{font:13px/1.5 ui-monospace,"Cascadia Mono",Consolas,monospace;
+  font-variant-numeric:tabular-nums}
+table{border-collapse:collapse;width:100%;margin-top:5px}
+td{padding:3px 8px 3px 0;border-bottom:1px solid var(--rule-soft);
+  vertical-align:top;word-break:break-word}
+td.k{color:var(--soft);white-space:nowrap}
+td.v{text-align:right;font-variant-numeric:tabular-nums}
+.note{color:var(--soft);font-size:13px;margin:7px 0 0}
+.rowbtns{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.chip{display:inline-block;padding:3px 7px;border-radius:2px;margin:0 5px 5px 0;
+  font:600 10px/1.35 ui-monospace,Consolas,monospace;letter-spacing:.08em;
+  text-transform:uppercase}
+.c-ok{background:var(--ok-bg);color:var(--ok)}
+.c-warn{background:var(--warn-bg);color:var(--warn)}
+.c-bad{background:var(--bad-bg);color:var(--bad)}
+code{font:13px ui-monospace,Consolas,monospace;background:var(--accent-soft);
+  padding:1px 4px;border-radius:2px}
+.msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  color:#8b95a3;font:14px ui-monospace,Consolas,monospace;pointer-events:none;
+  text-align:center;padding:20px}
+</style>
+
+<div class="top">
+  <h1>Стол разбора моделей</h1>
+  <span class="sep"></span>
+  <select id="set" title="набор"></select>
+  <input type="text" id="filter" placeholder="отбор по имени">
+  <select id="model" title="модель"></select>
+  <select id="skin" title="раскраска"></select>
+  <span class="count" id="count"></span>
+</div>
+
+<div class="layout">
+  <div class="stage">
+    <canvas id="cv"></canvas>
+    <div class="msg" id="msg"></div>
+    <div class="bar">
+      <button id="play">Пауза</button>
+      <select id="clip"></select>
+      <input type="range" id="time" min="0" max="1000" value="0">
+      <span class="mono" id="tlab" style="min-width:92px">t = 0.000 с</span>
+      <button id="reset">Камера в ноль</button>
+    </div>
+  </div>
+
+  <div class="side">
+    <h2>Паспорт</h2>
+    <table class="mono" id="card"></table>
+
+    <h2>Соглашение о повороте</h2>
+    <p class="note">Наш <code>euler</code> берёт x и z наоборот, y как есть.
+    Переключите и сверьте с Blockbench.</p>
+    <label><input type="checkbox" id="nx" checked> знак x наоборот</label>
+    <label><input type="checkbox" id="ny"> знак y наоборот</label>
+    <label><input type="checkbox" id="nz" checked> знак z наоборот</label>
+    <label><input type="checkbox" id="yaw" checked> пол-оборота</label>
+    <div class="rowbtns">
+      <button id="preset-ours" class="on">как в mcmodel</button>
+      <button id="preset-plain">без переворотов</button>
+    </div>
+
+    <h2>Карта сокрытия</h2>
+    <label><input type="checkbox" id="useHide" checked> прятать скрытое в этом состоянии</label>
+    <p class="note" id="hidelab"></p>
+
+    <h2>Что применять из клипа</h2>
+    <label><input type="checkbox" id="cRot" checked> повороты</label>
+    <label><input type="checkbox" id="cPos" checked> смещения</label>
+    <label><input type="checkbox" id="cScale" checked> масштаб</label>
+
+    <h2>Кость под наблюдением</h2>
+    <select id="bone"></select>
+    <table class="mono" id="btab"></table>
+
+    <h2>Габарит</h2>
+    <table class="mono" id="dims"></table>
+  </div>
+</div>
+
+<script>
+/* Данные приходят двумя путями и движок этого не различает:
+   сборка  — всё зашито в страницу (артефакт, подгружать неоткуда);
+   иначе   — обычный fetch по дереву <вывод>/<набор>/<модель>.json.
+
+   Читать сборку СРАЗУ нельзя: в артефакте она объявлена ниже по документу,
+   чтобы <title> остался в первых 8 КБ. Спрашиваем в момент обращения,
+   а запускаемся не раньше, чем документ разобран целиком. */
+function bundle(){ return window.__BUNDLE__ || null; }
+const REST = '(поза покоя)';
+
+async function getJSON(path){
+  const BUNDLE = bundle();
+  if (BUNDLE) {
+    const v = BUNDLE.files[path];
+    if (v === undefined) throw new Error('нет в сборке: ' + path);
+    return v;
+  }
+  const r = await fetch(path);
+  if (!r.ok) throw new Error(path + ' -> ' + r.status);
+  return r.json();
+}
+
+/* ---------- вычислитель Molang ---------- */
+function evalMolang(src, t){
+  if (typeof src === 'number') return src;
+  const s = String(src); let i = 0;
+  function ws(){ while(i<s.length && s[i]===' ') i++; }
+  function num(){ ws(); let j=i; while(i<s.length && /[0-9.]/.test(s[i])) i++;
+    return parseFloat(s.slice(j,i)); }
+  function prim(){
+    ws();
+    if(s[i]==='('){ i++; const v=expr(); ws(); if(s[i]===')') i++; return v; }
+    if(s[i]==='-'){ i++; return -prim(); }
+    if(s[i]==='+'){ i++; return prim(); }
+    if(/[0-9.]/.test(s[i])) return num();
+    let j=i; while(i<s.length && /[A-Za-z0-9_.]/.test(s[i])) i++;
+    const id=s.slice(j,i).toLowerCase();
+    if(s[i]==='('){
+      i++; const a=expr(); ws(); let b=null;
+      if(s[i]===','){ i++; b=expr(); ws(); }
+      let c=null;
+      if(s[i]===','){ i++; c=expr(); ws(); }
+      if(s[i]===')') i++;
+      const R=Math.PI/180;
+      if(id==='math.sin') return Math.sin(a*R);
+      if(id==='math.cos') return Math.cos(a*R);
+      if(id==='math.abs') return Math.abs(a);
+      if(id==='math.mod') return a-b*Math.floor(a/b);
+      if(id==='math.sqrt') return Math.sqrt(a);
+      if(id==='math.pow') return Math.pow(a,b);
+      if(id==='math.floor') return Math.floor(a);
+      if(id==='math.round') return Math.round(a);
+      if(id==='math.trunc') return Math.trunc(a);
+      if(id==='math.exp') return Math.exp(a);
+      if(id==='math.ln') return a>0?Math.log(a):0;
+      if(id==='math.min') return Math.min(a,b);
+      if(id==='math.max') return Math.max(a,b);
+      if(id==='math.clamp') return Math.min(Math.max(a,b),c);
+      if(id==='math.lerp') return a+(b-a)*c;
+      if(id==='math.asin') return Math.asin(Math.max(-1,Math.min(1,a)))/R;
+      if(id==='math.acos') return Math.acos(Math.max(-1,Math.min(1,a)))/R;
+      if(id==='math.atan') return Math.atan(a)/R;
+      if(id==='math.atan2') return Math.atan2(a,b)/R;
+      if(id==='math.die_roll'||id==='math.die_roll_integer') return b;
+      if(id==='math.random'||id==='math.random_integer') return (a+b)/2;
+      return 0;
+    }
+    if(id.indexOf('anim_time')>=0||id.indexOf('life_time')>=0) return t;
+    return 0;
+  }
+  function term(){ let v=prim();
+    for(;;){ ws();
+      if(s[i]==='*'){ i++; v*=prim(); }
+      else if(s[i]==='/'){ i++; const d=prim(); v=d?v/d:0; }
+      else return v; } }
+  function expr(){ let v=term();
+    for(;;){ ws();
+      if(s[i]==='+'){ i++; v+=term(); }
+      else if(s[i]==='-'){ i++; v-=term(); }
+      else return v; } }
+  const out=expr(); return isFinite(out)?out:0;
+}
+function triple(v,t){
+  if(Array.isArray(v)) return [evalMolang(v[0],t),evalMolang(v[1],t),evalMolang(v[2],t)];
+  const x=evalMolang(v,t); return [x,x,x];
+}
+function channelAt(raw,t){
+  if(raw===undefined||raw===null) return null;
+  if(!Array.isArray(raw) && typeof raw==='object'){
+    const ks=Object.keys(raw); if(!ks.length) return null;
+    const nums=ks.map(k=>[parseFloat(k),k]).sort((a,b)=>a[0]-b[0]);
+    const get=k=>{ const e=raw[k];
+      if(e && !Array.isArray(e) && typeof e==='object'){
+        if(e.post!==undefined) return e.post;
+        if(e.pre!==undefined) return e.pre;
+        if(e.vector!==undefined) return e.vector;
+        return [0,0,0];
+      }
+      return e; };
+    if(t<=nums[0][0]) return triple(get(nums[0][1]),t);
+    if(t>=nums[nums.length-1][0]) return triple(get(nums[nums.length-1][1]),t);
+    for(let n=0;n<nums.length-1;n++){
+      const [a,ka]=nums[n],[b,kb]=nums[n+1];
+      if(t>=a&&t<=b){
+        const f=(b===a)?0:(t-a)/(b-a);
+        const A=triple(get(ka),t),B=triple(get(kb),t);
+        return [A[0]+(B[0]-A[0])*f,A[1]+(B[1]-A[1])*f,A[2]+(B[2]-A[2])*f];
+      }
+    }
+  }
+  return triple(raw,t);
+}
+
+/* ---------- матрицы ---------- */
+const I3=()=>[1,0,0,0,1,0,0,0,1];
+function mul(a,b){const o=new Array(9);
+  for(let r=0;r<3;r++)for(let c=0;c<3;c++)
+    o[r*3+c]=a[r*3]*b[c]+a[r*3+1]*b[3+c]+a[r*3+2]*b[6+c];
+  return o;}
+function apply(m,v){return [m[0]*v[0]+m[1]*v[1]+m[2]*v[2],
+  m[3]*v[0]+m[4]*v[1]+m[5]*v[2], m[6]*v[0]+m[7]*v[1]+m[8]*v[2]];}
+const D=Math.PI/180;
+function rotX(a){const c=Math.cos(a*D),s=Math.sin(a*D);return [1,0,0,0,c,-s,0,s,c];}
+function rotY(a){const c=Math.cos(a*D),s=Math.sin(a*D);return [c,0,s,0,1,0,-s,0,c];}
+function rotZ(a){const c=Math.cos(a*D),s=Math.sin(a*D);return [c,-s,0,s,c,0,0,0,1];}
+const opt={nx:true,ny:false,nz:true,yaw:true,rot:true,pos:true,scale:true,
+           useHide:true};
+const CARD=0.03;      // на сколько разводить совпадающие грани карточки
+function euler(rx,ry,rz){
+  return mul(rotZ(opt.nz?-rz:rz), mul(rotY(opt.ny?-ry:ry), rotX(opt.nx?-rx:rx)));
+}
+
+/* ---------- текущая модель ---------- */
+let M=null;
+function chainOf(b){const c=[];let x=b;
+  while(x){c.unshift(x); x=x.parent?M.byName[x.parent]:null;} return c;}
+
+function boxRects(cube){
+  const [sw,sh,sd]=cube.size;
+  const w=Math.abs(sw),h=Math.abs(sh),d=Math.abs(sd);
+  const [u,v]=cube.uv;
+  let r={up:[u+d,v,w,d], down:[u+d+w,v,w,d], west:[u,v+d,d,h],
+         north:[u+d,v+d,w,h], east:[u+d+w,v+d,d,h], south:[u+d+w+d,v+d,w,h]};
+  if(sw<0||sh<0){
+    const o={};
+    for(const k in r){let [x,y,fw,fh]=r[k];
+      if(sw<0) x=u-(x-u)-fw;
+      if(sh<0) y=v-(y-v)-fh;
+      o[k]=[x,y,fw,fh];}
+    r=o;
+  }
+  const out={};
+  for(const k in r){const [x,y,fw,fh]=r[k]; out[k]=[x,y,x+fw,y+fh];}
+  return out;
+}
+/* Разметка граней куба в ТЕКСЕЛЯХ, как её кладёт mcmodel.assign_faces.
+   mirror разворачивает U на каждой грани И меняет местами east с west.
+   Половина правки кладёт рисунок на другой бок: у Батерфри так было
+   закрашено левое крыло, у Голбата — правое. */
+function cubeRects(cube){
+  let r;
+  if(cube.uv && !Array.isArray(cube.uv)){        // разметка по граням
+    r={};
+    for(const fk in FACES){
+      const f=cube.uv[fk];
+      if(f&&f.uv){ const [x,y]=f.uv, [w,h]=f.uv_size||[0,0];
+        r[fk]=[x,y,x+w,y+h]; }
+    }
+  } else r=boxRects(cube);
+  if(cube.mirror){
+    for(const k in r){ const q=r[k]; const t=q[0]; q[0]=q[2]; q[2]=t; }
+    const e=r.east, w=r.west;
+    if(e&&w){ r.east=w; r.west=e; }
+  }
+  return r;
+}
+const FACES={
+  north:{n:[0,0,-1],c:[[0,1,0],[1,1,0],[1,0,0],[0,0,0]]},
+  south:{n:[0,0,1], c:[[1,1,1],[0,1,1],[0,0,1],[1,0,1]]},
+  west: {n:[-1,0,0],c:[[0,1,1],[0,1,0],[0,0,0],[0,0,1]]},
+  east: {n:[1,0,0], c:[[1,1,0],[1,1,1],[1,0,1],[1,0,0]]},
+  up:   {n:[0,1,0], c:[[0,1,1],[1,1,1],[1,1,0],[0,1,0]]},
+  down: {n:[0,-1,0],c:[[0,0,0],[1,0,0],[1,0,1],[0,0,1]]}
+};
+function hiddenNow(){
+  if(!M || !opt.useHide) return null;
+  const short=(clipSel.value||'').split('.').pop();
+  const list=M.hide[short];
+  return (list && list.length) ? new Set(list) : null;
+}
+function poseAt(clipName,t){
+  const out={};
+  if(!M.anim || clipName===REST) return out;
+  const cl=M.anim.animations[clipName];
+  if(!cl||!cl.bones) return out;
+  for(const bn in cl.bones){
+    const ch=cl.bones[bn]; const e={};
+    if(opt.rot&&ch.rotation!==undefined){const v=channelAt(ch.rotation,t); if(v) e.rotation=v;}
+    if(opt.pos&&ch.position!==undefined){const v=channelAt(ch.position,t); if(v) e.position=v;}
+    if(opt.scale&&ch.scale!==undefined){const v=channelAt(ch.scale,t); if(v) e.scale=v;}
+    if(Object.keys(e).length) out[bn]=e;
+  }
+  return out;
+}
+function placement(bone,pose){
+  let rot=I3(),trans=[0,0,0];
+  for(const node of chainOf(bone)){
+    const base=node.rotation||[0,0,0], p=node.pivot||[0,0,0];
+    const ch=pose[node.name]||{};
+    let rx=base[0],ry=base[1],rz=base[2];
+    if(ch.rotation){rx+=ch.rotation[0];ry+=ch.rotation[1];rz+=ch.rotation[2];}
+    let r=euler(rx,ry,rz);
+    if(ch.scale){const s=ch.scale; r=mul(r,[s[0],0,0,0,s[1],0,0,0,s[2]]);}
+    const shift=ch.position||[0,0,0];
+    const rp=apply(r,p);
+    const link=[p[0]-rp[0]+shift[0],p[1]-rp[1]+shift[1],p[2]-rp[2]+shift[2]];
+    const tl=apply(rot,link);
+    trans=[trans[0]+tl[0],trans[1]+tl[1],trans[2]+tl[2]];
+    rot=mul(rot,r);
+  }
+  return {rot,trans};
+}
+function buildMesh(pose){
+  const P=[],N=[],U=[]; const Y=rotY(180);
+  const gone=hiddenNow();
+  let lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];
+  if(!M) return {P:new Float32Array(0),N:new Float32Array(0),U:new Float32Array(0),
+                 lo:[0,0,0],hi:[1,1,1]};
+  for(const b of M.bones){
+    if(!b.cubes) continue;
+    if(gone && gone.has(b.name)) continue;
+    const {rot,trans}=placement(b,pose);
+    for(const cube of b.cubes){
+      const o=cube.origin,s=cube.size,inf=cube.inflate||0;
+      const a=[o[0]-inf,o[1]-inf,o[2]-inf];
+      const e=[o[0]+s[0]+inf,o[1]+s[1]+inf,o[2]+s[2]+inf];
+      const mn=[Math.min(a[0],e[0]),Math.min(a[1],e[1]),Math.min(a[2],e[2])];
+      const mx=[Math.max(a[0],e[0]),Math.max(a[1],e[1]),Math.max(a[2],e[2])];
+      // Крыло и перепонка сделаны карточкой нулевой толщины: её north и
+      // south лежат в одной плоскости и берут РАЗНЫЕ куски текстуры, отчего
+      // дерутся за пиксели — та самая рябь на крыле. Разводим их на волосок;
+      // 0.03 единицы это 3% тексела, глазом не видно, буферу глубины хватает.
+      const dmn=mn.slice(), dmx=mx.slice();
+      for(let k=0;k<3;k++) if(mx[k]-mn[k]<1e-9){ dmn[k]-=CARD; dmx[k]+=CARD; }
+      let cr=rot,ct=trans;
+      if(cube.rotation){
+        const cp=cube.pivot||o;
+        const r2=euler(cube.rotation[0],cube.rotation[1],cube.rotation[2]);
+        const rp=apply(r2,cp);
+        const link=[cp[0]-rp[0],cp[1]-rp[1],cp[2]-rp[2]];
+        const tl=apply(rot,link);
+        ct=[trans[0]+tl[0],trans[1]+tl[1],trans[2]+tl[2]];
+        cr=mul(rot,r2);
+      }
+      const rects=cubeRects(cube);
+      for(const fk in FACES){
+        const F=FACES[fk];
+        const t4=rects[fk];
+        if(!t4) continue;
+        const q=[t4[0]/M.TW, t4[1]/M.TH, t4[2]/M.TW, t4[3]/M.TH];
+        const pts=F.c.map(c=>{
+          const v=[dmn[0]+(dmx[0]-dmn[0])*c[0],dmn[1]+(dmx[1]-dmn[1])*c[1],
+                   dmn[2]+(dmx[2]-dmn[2])*c[2]];
+          let w=apply(cr,v); w=[w[0]+ct[0],w[1]+ct[1],w[2]+ct[2]];
+          if(opt.yaw) w=apply(Y,w);
+          return w;});
+        let n=apply(cr,F.n); if(opt.yaw) n=apply(Y,n);
+        const uvs=[[q[0],q[1]],[q[2],q[1]],[q[2],q[3]],[q[0],q[3]]];
+        for(const idx of [0,1,2,0,2,3]){P.push(...pts[idx]);N.push(...n);U.push(...uvs[idx]);}
+      }
+      // Габарит считаем по НЕТРОНУТОЙ коробке: волосок под карточку не должен
+      // сдвигать числа, которые сверены с anatomy.py до сотых.
+      for(let c=0;c<8;c++){
+        const v=[(c&1)?mx[0]:mn[0], (c&2)?mx[1]:mn[1], (c&4)?mx[2]:mn[2]];
+        let w=apply(cr,v); w=[w[0]+ct[0],w[1]+ct[1],w[2]+ct[2]];
+        if(opt.yaw) w=apply(Y,w);
+        for(let k=0;k<3;k++){
+          if(w[k]<lo[k])lo[k]=w[k]; if(w[k]>hi[k])hi[k]=w[k];}
+      }
+    }
+  }
+  if(lo[0]>hi[0]){lo=[0,0,0];hi=[1,1,1];}
+  return {P:new Float32Array(P),N:new Float32Array(N),U:new Float32Array(U),lo,hi};
+}
+
+/* ---------- WebGL ---------- */
+const cv=document.getElementById('cv');
+const gl=cv.getContext('webgl',{antialias:false,alpha:false});
+const VS=`attribute vec3 aP;attribute vec3 aN;attribute vec2 aU;
+uniform mat4 uMVP;varying vec2 vU;varying vec3 vN;
+void main(){vU=aU;vN=aN;gl_Position=uMVP*vec4(aP,1.0);}`;
+const FS=`precision mediump float;uniform sampler2D uT;varying vec2 vU;varying vec3 vN;
+void main(){vec4 c=texture2D(uT,vU);if(c.a<0.03)discard;
+vec3 L=normalize(vec3(0.35,0.85,0.42));
+float d=0.62+0.38*max(dot(normalize(vN),L),0.0);
+gl_FragColor=vec4(c.rgb*d,1.0);}`;
+function sh(t,src){const s=gl.createShader(t);gl.shaderSource(s,src);gl.compileShader(s);
+  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(s));return s;}
+const prog=gl.createProgram();
+gl.attachShader(prog,sh(gl.VERTEX_SHADER,VS));
+gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,FS));
+gl.linkProgram(prog);gl.useProgram(prog);
+const aP=gl.getAttribLocation(prog,'aP'),aN=gl.getAttribLocation(prog,'aN'),
+      aU=gl.getAttribLocation(prog,'aU'),uMVP=gl.getUniformLocation(prog,'uMVP');
+const bP=gl.createBuffer(),bN=gl.createBuffer(),bU=gl.createBuffer();
+const tex=gl.createTexture();
+gl.bindTexture(gl.TEXTURE_2D,tex);
+gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
+
+let yawC=0,pitchC=0,dist=1.9,dragging=false,lx=0,ly=0;
+cv.addEventListener('pointerdown',e=>{dragging=true;lx=e.clientX;ly=e.clientY;
+  cv.setPointerCapture(e.pointerId);});
+cv.addEventListener('pointerup',()=>{dragging=false;});
+cv.addEventListener('pointermove',e=>{if(!dragging)return;
+  yawC+=(e.clientX-lx)*0.5;pitchC+=(e.clientY-ly)*0.5;
+  pitchC=Math.max(-89,Math.min(89,pitchC));lx=e.clientX;ly=e.clientY;});
+cv.addEventListener('wheel',e=>{e.preventDefault();
+  dist*=e.deltaY>0?1.08:0.93;dist=Math.max(0.5,Math.min(6,dist));},{passive:false});
+
+let FRAME=null,frameKey='';
+function currentKey(){return [M?M.key:'',clipSel.value,opt.nx,opt.ny,opt.nz,opt.yaw,
+  opt.rot,opt.pos,opt.scale,opt.useHide].join('|');}
+function clipLen(){
+  if(!M||!M.anim||clipSel.value===REST) return 1.0;
+  const c=M.anim.animations[clipSel.value];
+  return (c&&c.animation_length)?c.animation_length:2.0;
+}
+function computeFrame(){
+  const len=clipLen(); let lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];
+  for(let i=0;i<=20;i++){
+    const m=buildMesh(poseAt(clipSel.value,len*i/20));
+    for(let k=0;k<3;k++){if(m.lo[k]<lo[k])lo[k]=m.lo[k]; if(m.hi[k]>hi[k])hi[k]=m.hi[k];}
+  }
+  FRAME={lo,hi};frameKey=currentKey();
+}
+function mvp(lo,hi,w,h){
+  const c=[(lo[0]+hi[0])/2,(lo[1]+hi[1])/2,(lo[2]+hi[2])/2];
+  const span=Math.max(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2])||1;
+  const s=2/(span*dist);
+  const R=mul(rotX(pitchC),rotY(yawC));
+  const ar=w/h, sx=s/(ar>1?ar:1), sv=s*(ar<1?ar:1);
+  // Глубину прежде жали множителем 0.001 — буферу оставалось около сотни
+  // разрядов на всю модель, и близкие грани сливались. Берём половину общего
+  // масштаба: при любом повороте и приближении |z| остаётся внутри отсечения,
+  // а разрядов становится на два порядка больше.
+  const sz=s*0.5;
+  const t=apply(R,[-c[0],-c[1],-c[2]]);
+  return new Float32Array([
+    R[0]*sx,R[3]*sv,R[6]*sz,0,
+    R[1]*sx,R[4]*sv,R[7]*sz,0,
+    R[2]*sx,R[5]*sv,R[8]*sz,0,
+    t[0]*sx,t[1]*sv,t[2]*sz,1]);
+}
+
+/* ---------- интерфейс ---------- */
+const setSel=document.getElementById('set');
+const modelSel=document.getElementById('model');
+const skinSel=document.getElementById('skin');
+const clipSel=document.getElementById('clip');
+const boneSel=document.getElementById('bone');
+const filterEl=document.getElementById('filter');
+const countEl=document.getElementById('count');
+const msgEl=document.getElementById('msg');
+const card=document.getElementById('card');
+const btab=document.getElementById('btab'),dims=document.getElementById('dims');
+const timeEl=document.getElementById('time'),tlab=document.getElementById('tlab');
+const playBtn=document.getElementById('play');
+const row=(k,v)=>`<tr><td class="k">${k}</td><td class="v">${v}</td></tr>`;
+
+let SETS=[], INDEX=null, playing=true, t=0;
+
+function say(s){ msgEl.textContent=s||''; }
+
+function fillModels(){
+  const q=filterEl.value.trim().toLowerCase();
+  const keep=INDEX.items.filter(it=>!q||it.title.toLowerCase().includes(q)||
+                                     it.key.toLowerCase().includes(q));
+  modelSel.innerHTML='';
+  for(const it of keep){
+    const o=document.createElement('option');
+    o.value=it.key; o.textContent=it.title; modelSel.appendChild(o);
+  }
+  countEl.textContent = q
+    ? keep.length+' из '+INDEX.items.length
+    : INDEX.items.length+' моделей в наборе';
+  return keep;
+}
+
+async function openSet(name){
+  say('читаю набор…');
+  INDEX = await getJSON(name+'/index.json');
+  const keep=fillModels();
+  if(!keep.length){ say('в наборе нет моделей'); return; }
+  await openModel(keep[0].key);
+}
+
+async function openModel(key){
+  say('читаю модель…');
+  const d = await getJSON(INDEX.name+'/'+key+'/model.json');
+  // В сборке одинаковые анимации лежат раз и зовутся по ссылке:
+  // десять вариантов Пикачу делят один файл на 212 КБ.
+  if(d.anim===undefined){
+    const B=bundle();
+    d.anim = (d.animRef && B && B.anims) ? B.anims[d.animRef] : null;
+  }
+  const g = d.geo['minecraft:geometry'][0];
+  const bones = g.bones||[];
+  const byName={}; bones.forEach(b=>byName[b.name]=b);
+  const desc=g.description||{};
+  M={key, meta:d, geo:d.geo, anim:d.anim, bones, byName, hide:d.hide||{},
+     TW:desc.texture_width||64, TH:desc.texture_height||64,
+     ident:desc.identifier||key};
+  modelSel.value=key;
+
+  skinSel.innerHTML='';
+  (d.skins||[]).forEach((s,n)=>{
+    const o=document.createElement('option'); o.value=n; o.textContent=s.name;
+    skinSel.appendChild(o);});
+  skinSel.disabled=!(d.skins||[]).length;
+  if((d.skins||[]).length) setSkin(0);
+
+  clipSel.innerHTML='';
+  const names = d.anim ? Object.keys(d.anim.animations||{}).sort() : [];
+  if(!names.length){
+    const o=document.createElement('option'); o.value=REST; o.textContent=REST;
+    clipSel.appendChild(o); clipSel.value=REST;
+  } else {
+    for(const n of names){
+      const o=document.createElement('option');
+      o.value=n; o.textContent=n.split('.').pop(); clipSel.appendChild(o);}
+    clipSel.value = names.find(n=>n.endsWith('.ground_idle'))
+                 || names.find(n=>n.endsWith('.idle')) || names[0];
+  }
+  clipSel.disabled = !names.length;
+
+  boneSel.innerHTML='';
+  bones.forEach(b=>{const o=document.createElement('option');
+    o.value=b.name;o.textContent=b.name;boneSel.appendChild(o);});
+  boneSel.value=(bones.find(b=>(b.cubes||[]).length)||bones[0]||{}).name;
+
+  const cubes=bones.reduce((a,b)=>a+((b.cubes||[]).length),0);
+  card.innerHTML =
+    row('<b>что это</b>', '<b>'+(d.kind||'—')+'</b>') +
+    row('модель', d.title) +
+    row('geometry', M.ident) +
+    row('источник', d.source) +
+    row('костей', bones.length) +
+    row('коробок', cubes) +
+    row('клипов', names.length || '<span title="файла анимаций нет">нет файла</span>') +
+    row('раскрасок', (d.skins||[]).length) +
+    row('слои краски', (d.layers&&d.layers.length)
+        ? d.layers.join('<br>') : 'нет, вся краска в базовом png') +
+    row('текстура', M.TW+'×'+M.TH);
+
+  t=0; FRAME=null; say('');
+}
+
+/* Раскраска — это не одна картинка. У линии Чармандера пламя лежит
+   отдельным слоем в четырёх кадрах по 10 fps, и в базовом png его нет.
+   Сборщик склеил слои заранее; здесь остаётся крутить кадры. */
+let skinTex=[tex], skinFps=0;
+function dropSkinTex(){
+  for(const t of skinTex) if(t!==tex) gl.deleteTexture(t);
+  skinTex=[]; skinFps=0;
+}
+function setSkin(n){
+  const s=(M.meta.skins||[])[n]; if(!s) return;
+  const list=(s.frames&&s.frames.length)?s.frames:[s.src];
+  dropSkinTex();
+  skinFps = list.length>1 ? (s.fps||10) : 0;
+  skinTex = list.map(src=>{
+    const t=(list.length===1)?tex:gl.createTexture();
+    const im=new Image();
+    im.onload=()=>{
+      gl.bindTexture(gl.TEXTURE_2D,t);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    };
+    im.onerror=()=>say('текстура не читается: '+src);
+    im.src=src;
+    return t;
+  });
+}
+
+setSel.onchange=()=>openSet(setSel.value).catch(e=>say(String(e.message||e)));
+modelSel.onchange=()=>openModel(modelSel.value).catch(e=>say(String(e.message||e)));
+skinSel.onchange=()=>setSkin(+skinSel.value);
+clipSel.onchange=()=>{t=0;FRAME=null;};
+filterEl.oninput=()=>fillModels();
+playBtn.onclick=()=>{playing=!playing;playBtn.textContent=playing?'Пауза':'Играть';
+  playBtn.classList.toggle('on',!playing);};
+timeEl.oninput=()=>{playing=false;playBtn.textContent='Играть';playBtn.classList.add('on');
+  t=(+timeEl.value/1000)*clipLen();};
+document.getElementById('reset').onclick=()=>{yawC=0;pitchC=0;dist=1.9;};
+for(const id of ['nx','ny','nz','yaw'])
+  document.getElementById(id).onchange=e=>{opt[id]=e.target.checked;syncPreset();};
+document.getElementById('useHide').onchange=e=>{opt.useHide=e.target.checked;FRAME=null;};
+document.getElementById('cRot').onchange=e=>opt.rot=e.target.checked;
+document.getElementById('cPos').onchange=e=>opt.pos=e.target.checked;
+document.getElementById('cScale').onchange=e=>opt.scale=e.target.checked;
+function setConv(nx,ny,nz){opt.nx=nx;opt.ny=ny;opt.nz=nz;
+  document.getElementById('nx').checked=nx;
+  document.getElementById('ny').checked=ny;
+  document.getElementById('nz').checked=nz;syncPreset();}
+document.getElementById('preset-ours').onclick=()=>setConv(true,false,true);
+document.getElementById('preset-plain').onclick=()=>setConv(false,false,false);
+function syncPreset(){
+  document.getElementById('preset-ours').classList.toggle('on',opt.nx&&!opt.ny&&opt.nz);
+  document.getElementById('preset-plain').classList.toggle('on',!opt.nx&&!opt.ny&&!opt.nz);
+}
+
+/* ---------- запуск ---------- */
+async function start(){
+  try{
+    SETS = await getJSON('sets.json');
+  }catch(e){
+    const local = location.protocol === 'file:' && !bundle();
+    say(local
+      ? 'Открыто как файл — по file:// браузер не даёт читать соседние файлы.\n'
+        + 'Запустите: python view.py ПУТЬ --serve\n'
+        + 'и откройте http://127.0.0.1:8770/'
+      : 'не читается sets.json: ' + (e.message||e));
+    msgEl.style.whiteSpace='pre-line';
+    return;
+  }
+  for(const s of SETS){
+    const o=document.createElement('option');
+    o.value=s.name; o.textContent=s.title+' ('+s.count+')'; setSel.appendChild(o);
+  }
+  const want = (location.hash||'').replace('#','');
+  const first = SETS.find(s=>s.name===want) || SETS[0];
+  setSel.value=first.name;
+  try{ await openSet(first.name); }
+  catch(e){ say(String(e.message||e)); }
+  requestAnimationFrame(loop);
+}
+if (document.readyState === 'loading')
+  document.addEventListener('DOMContentLoaded', start, {once:true});
+else
+  start();
+
+let last=performance.now();
+function loop(now){
+  const dt=(now-last)/1000; last=now;
+  const len=clipLen();
+  if(playing){t=(t+dt)%len; timeEl.value=Math.round(t/len*1000);}
+  tlab.textContent='t = '+t.toFixed(3)+' с';
+  const w=cv.clientWidth,h=cv.clientHeight;
+  if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}
+  gl.viewport(0,0,w,h);
+  gl.clearColor(0.055,0.063,0.078,1);
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  if(M){
+    const pose=poseAt(clipSel.value,t);
+    const mesh=buildMesh(pose);
+    if(!FRAME||frameKey!==currentKey()) computeFrame();
+    gl.bindBuffer(gl.ARRAY_BUFFER,bP);gl.bufferData(gl.ARRAY_BUFFER,mesh.P,gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(aP);gl.vertexAttribPointer(aP,3,gl.FLOAT,false,0,0);
+    gl.bindBuffer(gl.ARRAY_BUFFER,bN);gl.bufferData(gl.ARRAY_BUFFER,mesh.N,gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(aN);gl.vertexAttribPointer(aN,3,gl.FLOAT,false,0,0);
+    gl.bindBuffer(gl.ARRAY_BUFFER,bU);gl.bufferData(gl.ARRAY_BUFFER,mesh.U,gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(aU);gl.vertexAttribPointer(aU,2,gl.FLOAT,false,0,0);
+    gl.uniformMatrix4fv(uMVP,false,mvp(FRAME.lo,FRAME.hi,w,h));
+    const fi = skinFps ? Math.floor(t*skinFps)%skinTex.length : 0;
+    gl.bindTexture(gl.TEXTURE_2D, skinTex[fi]||tex);
+    gl.drawArrays(gl.TRIANGLES,0,mesh.P.length/3);
+
+    const bn=boneSel.value,e=pose[bn],b=M.byName[bn];
+    if(b){
+      let html=row('в файле rot',(b.rotation||[0,0,0]).map(x=>(+x).toFixed(2)).join('  '));
+      html+=row('клип rot',e&&e.rotation?e.rotation.map(x=>x.toFixed(2)).join('  '):'—');
+      html+=row('клип pos',e&&e.position?e.position.map(x=>x.toFixed(2)).join('  '):'—');
+      html+=row('клип scale',e&&e.scale?e.scale.map(x=>x.toFixed(3)).join('  '):'—');
+      html+=row('коробок',(b.cubes||[]).length);
+      html+=row('родитель',b.parent||'—');
+      btab.innerHTML=html;
+    }
+    const g=hiddenNow();
+    document.getElementById('hidelab').textContent = g
+      ? ('скрыто '+g.size+': '+[...g].sort().join(', '))
+      : 'в этом состоянии ничего не скрыто';
+    const W=mesh.hi[0]-mesh.lo[0],H2=mesh.hi[1]-mesh.lo[1],Dp=mesh.hi[2]-mesh.lo[2];
+    dims.innerHTML=row('размах x',W.toFixed(2))+row('высота y',H2.toFixed(2))+
+      row('глубина z',Dp.toFixed(2))+
+      row('<b>размах ÷ высота</b>','<b>'+(H2?(W/H2).toFixed(3):'—')+'</b>');
+  }
+  requestAnimationFrame(loop);
+}
+</script>
+<!--BUNDLE-->
